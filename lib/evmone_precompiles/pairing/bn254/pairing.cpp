@@ -10,22 +10,29 @@ namespace evmone::crypto::bn254
 {
 namespace
 {
+/// Multiplies the Fq^6 element `a` by the sparse element b0 + b1·v.
+constexpr Fq6 mul_by_01(const Fq6& a, const Fq2& b0, const Fq2& b1) noexcept
+{
+    // multiply(Fq6, Fq6) with b2 = 0: 5 Fq^2 multiplications instead of 6.
+    const auto& [a0, a1, a2] = a;
+    const auto t0 = a0 * b0;
+    const auto t1 = a1 * b1;
+    return {a2 * b1 * ksi + t0, (a0 + a1) * (b0 + b1) - t0 - t1, a2 * b0 + t1};
+}
+
 /// Multiplies `fr` by the value of the line at the point (x, y), see Line.
 constexpr void mul_by_line(Fq12& fr, const Line& line, const Fq& x, const Fq& y) noexcept
 {
-    const Fq12 f = fr;
+    // multiply(Fq12, Fq12) with the sparse line value l0 + l1·w, where l0 = (t0·y, 0, 0) and
+    // l1 = (t1·x, t2, 0): 13 Fq^2 multiplications instead of 18.
+    const auto& [a0, a1] = fr;
+    const auto l0 = line.t0 * y;
+    const auto l1_0 = line.t1 * x;
 
-    const auto& [t0, t1, t2] = line;
-    const auto t0y = t0 * y;
-    const auto t1x = t1 * x;
-    const auto t2ksi = t2 * ksi;
-
-    fr[0][0] = f[0][0] * t0y + f[1][2] * t1x * ksi + f[1][1] * t2ksi;
-    fr[0][1] = f[0][1] * t0y + f[1][0] * t1x + f[1][2] * t2ksi;
-    fr[0][2] = f[0][2] * t0y + f[1][1] * t1x + f[1][0] * t2;
-    fr[1][0] = f[1][0] * t0y + f[0][0] * t1x + f[0][2] * t2ksi;
-    fr[1][1] = f[1][1] * t0y + f[0][1] * t1x + f[0][0] * t2;
-    fr[1][2] = f[1][2] * t0y + f[0][2] * t1x + f[0][1] * t2;
+    const Fq6 t0{a0[0] * l0, a0[1] * l0, a0[2] * l0};
+    const auto t1 = mul_by_01(a1, l1_0, line.t2);
+    const auto c1 = mul_by_01(a0 + a1, l0 + l1_0, line.t2) - t0 - t1;
+    fr = {t0 + GAMMA * t1, c1};
 }
 
 /// The signed digits of the ate loop count 6x+2 = 29793968203157093288, most significant first,
