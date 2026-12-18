@@ -176,6 +176,29 @@ TYPED_TEST(modarith_test, mul)
     }
 }
 
+TYPED_TEST(modarith_test, reduce)
+{
+    const TypeParam m;
+    const auto values = get_test_values(m);
+
+    for (const auto& x : values)
+    {
+        const auto xm = m.to_internal(x);
+        for (const auto& y : values)
+        {
+            const auto ym = m.to_internal(y);
+            EXPECT_EQ(m.reduce(umul(xm, ym)), m.mul(xm, ym));
+        }
+    }
+
+    // The largest input mod⋅R − 1: the result r satisfies r⋅R ≡ mod⋅R − 1 (mod mod).
+    using Wide = intx::uint<TypeParam::uint::num_bits * 2>;
+    const auto x_max = (Wide{m.mod()} << TypeParam::uint::num_bits) - 1;
+    const auto r = m.reduce(x_max);
+    EXPECT_LT(r, m.mod());
+    EXPECT_EQ(udivrem(umul(r, m.to_internal(1)), m.mod()).rem, m.mod() - 1);
+}
+
 TYPED_TEST(modarith_test, inv_random)
 {
     using Uint = TypeParam::uint;

@@ -45,9 +45,17 @@ using Fq12 = ecc::ExtFieldElem<Fq12Config>;
 /// Multiplies two Fq^2 field elements
 constexpr Fq2 multiply(const Fq2& a, const Fq2& b) noexcept
 {
+    // Karatsuba with lazy reduction: the three products stay at double width and each
+    // coefficient is reduced once, see https://eprint.iacr.org/2010/526.
+    // Both reduced values are in [0, 2p²) ⊂ [0, p⋅R): adding p² keeps a0b0 − a1b1 non-negative
+    // without a branch, and (a0 + a1)(b0 + b1) − a0b0 − a1b1 = a0b1 + a1b0.
     const auto& [a0, a1] = a;
     const auto& [b0, b1] = b;
-    return {a0 * b0 - a1 * b1, a1 * b0 + a0 * b1};
+    constexpr auto P2 = intx::umul(Fq::ORDER, Fq::ORDER);
+    const auto t0 = mul_wide(a0, b0);
+    const auto t1 = mul_wide(a1, b1);
+    const auto t2 = mul_sums_wide(a0, a1, b0, b1);
+    return {Fq::reduce(t0 + P2 - t1), Fq::reduce(t2 - t0 - t1)};
 }
 
 /// Multiplies an Fq^2 field element by ksi.

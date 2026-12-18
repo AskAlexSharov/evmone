@@ -88,6 +88,28 @@ public:
         return wrap(Fp.mul(a.value_, b.value_));
     }
 
+    /// The double-width type of the unreduced products, see reduce().
+    using wide_type = intx::uint<uint_type::num_bits * 2>;
+
+    /// Returns the product of the internal values of a and b, not reduced.
+    friend constexpr wide_type mul_wide(const FieldElement& a, const FieldElement& b) noexcept
+    {
+        return intx::umul(a.value_, b.value_);
+    }
+
+    /// Returns the product of the sums of the internal values, (a0 + a1)⋅(b0 + b1), not reduced.
+    friend constexpr wide_type mul_sums_wide(const FieldElement& a0, const FieldElement& a1,
+        const FieldElement& b0, const FieldElement& b1) noexcept
+    {
+        // The sums fit in uint_type without reduction.
+        static_assert(ORDER <= uint_type{1} << (uint_type::num_bits - 1));
+        return intx::umul(a0.value_ + a1.value_, b0.value_ + b1.value_);
+    }
+
+    /// Returns the element of a sum or difference x of the unreduced products, such as the ones
+    /// of mul_wide(). Requires x < ORDER⋅R, where R = 2ᴺ for the N-bit uint_type.
+    static constexpr FieldElement reduce(const wide_type& x) noexcept { return wrap(Fp.reduce(x)); }
+
     friend constexpr auto operator+(const FieldElement& a, const FieldElement& b) noexcept
     {
         return wrap(Fp.add(a.value_, b.value_));

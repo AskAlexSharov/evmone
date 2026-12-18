@@ -470,6 +470,34 @@ public:
         return static_cast<UintT>(t);
     }
 
+    /// Performs the Montgomery reduction of a double-width value: for x < mod⋅R it computes
+    /// xR⁻¹ % mod. For x = aR⋅bR it gives abR % mod, the same as mul() of the internal forms.
+    /// See https://doi.org/10.1090/S0025-5718-1985-0777282-X.
+    constexpr UintT reduce(const intx::uint<UintT::num_bits * 2>& x) const noexcept
+    {
+        constexpr auto S = UintT::num_words;
+        auto t = x;
+        bool carry = false;
+        for (size_t i = 0; i != S; ++i)
+        {
+            const auto m = t[i] * mod_inv_;
+            uint64_t c = 0;
+#pragma GCC unroll 8
+            for (size_t j = 0; j != S; ++j)
+                std::tie(c, t[i + j]) = addmul(t[i + j], m, mod_[j], c);
+            const auto s = intx::addc(t[i + S], c, carry);
+            t[i + S] = s.value;
+            carry = s.carry;
+        }
+        // The high half, with the carry, is (x + q⋅mod) / R < 2⋅mod for some q < R.
+        UintT r;
+        for (size_t i = 0; i != S; ++i)
+            r[i] = t[i + S];
+        if (carry || r >= mod_)
+            r -= mod_;
+        return r;
+    }
+
     /// Performs a modular addition.
     constexpr UintT add(const UintT& x, const UintT& y) const noexcept
     {
